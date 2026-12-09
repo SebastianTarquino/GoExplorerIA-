@@ -242,5 +242,5 @@ Suite automatizada ejecutada con `npx vitest run` contra PostgreSQL (Supabase), 
 
 ## Enlaces del proyecto
 
-- **Repositorio en GitHub:** *(agregar URL tras hacer `git push`)*
-- **Aplicación desplegada en Vercel:** *(agregar URL tras ejecutar `vercel --prod` o conectar en Vercel)*
+- **Repositorio en GitHub:** https://github.com/SebastianTarquino/GoExplorerIA-
+- **Aplicación desplegada en Vercel:** https://frontend-one-steel-59.vercel.app
