@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+/* Identidad visual: viajes, naturaleza y tecnología */
+@theme {
+  --color-brand-50: #ecfdf5;
+  --color-brand-100: #d1fae5;
+  --color-brand-500: #10b981;
+  --color-brand-600: #0f766e;
+  --color-brand-700: #115e59;
+  --color-sky-brand: #0369a1;
+  --color-sun: #fbbf24;
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+html, body, #root {
+  min-height: 100%;
+}
+
+body {
+  @apply bg-slate-50 text-slate-800 antialiased;
+}

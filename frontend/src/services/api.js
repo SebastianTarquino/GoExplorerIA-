@@ -1,0 +1,37 @@
+import axios from 'axios';
+import { getSessionId } from './session.js';
+
+/**
+ * Cliente HTTP único del frontend.
+ * - En local, '/api' pasa por el proxy de Vite hacia server/dev.js.
+ * - En Vercel, '/api' es el mismo dominio.
+ * El frontend NUNCA maneja claves de API: solo habla con nuestro backend.
+ */
+export const http = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || '/api',
+  timeout: 120_000,
+});
+
+http.interceptors.request.use((cfg) => {
+  cfg.headers['X-Session-Id'] = getSessionId();
+  return cfg;
+});
+
+http.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    const apiError = err.response?.data?.error;
+    const message = apiError?.message
+      || (err.code === 'ECONNABORTED' ? 'La solicitud tardó demasiado' : null)
+      || (err.response ? `Error ${err.response.status}` : 'No hay conexión con el servidor');
+    const e = new Error(message);
+    e.code = apiError?.code || err.code;
+    e.status = err.response?.status;
+    e.details = apiError?.details;
+    return Promise.reject(e);
+  },
+);
+
+export const api = {
+  health: () => http.get('/health').then((r) => r.data),
+};
