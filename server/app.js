@@ -17,12 +17,21 @@ export function createApp() {
   app.disable('x-powered-by');
   app.set('trust proxy', 1); // Vercel actúa como proxy (IP real en X-Forwarded-For)
 
+  const vercelOrigins = [
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null,
+    process.env.VERCEL_BRANCH_URL ? `https://${process.env.VERCEL_BRANCH_URL}` : null,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : null,
+  ].filter(Boolean);
+  const allowedSet = new Set([...config.allowedOrigins, ...vercelOrigins]);
+
   app.use(helmet());
   app.use(
     cors({
       origin(origin, cb) {
-        // Peticiones same-origin (Vercel) o herramientas sin Origin (curl, tests)
-        if (!origin || config.allowedOrigins.includes(origin)) return cb(null, true);
+        // Peticiones same-origin o herramientas sin Origin (curl, tests)
+        if (!origin || allowedSet.has(origin)) return cb(null, true);
         return cb(null, false);
       },
       methods: ['GET', 'POST', 'PATCH', 'DELETE'],
