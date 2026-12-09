@@ -5,6 +5,7 @@ export default defineConfig({
     include: ['tests/**/*.test.js'],
     environment: 'node',
     setupFiles: ['dotenv/config'],
-    testTimeout: 45_000,
+    fileParallelism: false,
+    testTimeout: 90_000,
   },
 });

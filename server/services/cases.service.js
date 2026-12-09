@@ -116,7 +116,10 @@ export async function getUserCaseById(userId, caseId) {
       },
       conversation: {
         include: {
-          messages: { orderBy: { createdAt: 'asc' } },
+          messages: {
+            orderBy: { createdAt: 'asc' },
+            include: { sourceReferences: true },
+          },
         },
       },
       agentExecutions: {

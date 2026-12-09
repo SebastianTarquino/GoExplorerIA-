@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../services/api.js';
 import MapView from '../components/MapView.jsx';
+import CaseChat from '../components/CaseChat.jsx';
 
 const STATUS_STYLES = {
   PENDING: 'bg-amber-50 text-amber-800 border-amber-200',
@@ -430,6 +431,12 @@ export default function CaseDetailPage() {
           </div>
         </section>
       )}
+
+      <CaseChat
+        key={travelCase.id}
+        caseId={travelCase.id}
+        initialMessages={travelCase.conversation?.messages || []}
+      />
 
       {travelCase.agentExecutions?.length > 0 && (
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-3">

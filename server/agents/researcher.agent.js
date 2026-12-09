@@ -107,129 +107,108 @@ export async function runResearcherAgent({ travelCase, analysis, stepOrder = 2 }
       temperature: 0.25,
     });
 
-    // 4. Verificación geográfica de cada destino candidato y persistencia
-    const savedRecommendations = [];
-
-    for (const dest of candidateData.destinos) {
-      const geoDest = await runTrackedTool({
-        agentExecutionId: execution.id,
-        toolName: 'geo_query',
-        inputParams: { action: 'geocode', query: dest.ubicacion },
-        fn: () => geoQueryTool.execute({ action: 'geocode', query: dest.ubicacion }),
-      });
-
-      const hasCoords = geoDest.ok && geoDest.data?.status === 'ok';
-      const destLat = hasCoords ? geoDest.data.lat : null;
-      const destLon = hasCoords ? geoDest.data.lon : null;
-
-      let distanceKm = null;
-      let distanceType = 'NO_DISPONIBLE';
-      let durationMinutes = null;
-      let routeGeoJson = null;
-
-      if (hasCoords && originLat != null && originLon != null) {
-        const routeRun = await runTrackedTool({
+    // 4. Verificación geográfica en paralelo de cada destino candidato y persistencia
+    const savedRecommendations = await Promise.all(
+      candidateData.destinos.map(async (dest) => {
+        const geoDest = await runTrackedTool({
           agentExecutionId: execution.id,
           toolName: 'geo_query',
-          inputParams: {
-            action: 'route',
-            originLat,
-            originLon,
-            destLat,
-            destLon,
-          },
-          fn: () =>
-            geoQueryTool.execute({
-              action: 'route',
-              originLat,
-              originLon,
-              destLat,
-              destLon,
-            }),
+          inputParams: { action: 'geocode', query: dest.ubicacion },
+          fn: () => geoQueryTool.execute({ action: 'geocode', query: dest.ubicacion }),
         });
-        if (routeRun.ok && routeRun.data) {
-          distanceKm = routeRun.data.distanceKm ?? null;
-          distanceType = routeRun.data.distanceType || 'NO_DISPONIBLE';
-          durationMinutes = routeRun.data.durationMinutes ?? null;
-          routeGeoJson = routeRun.data.routeGeoJson ?? null;
+
+        const hasCoords = geoDest.ok && geoDest.data?.status === 'ok';
+        const destLat = hasCoords ? geoDest.data.lat : null;
+        const destLon = hasCoords ? geoDest.data.lon : null;
+
+        const [routeRun, poisRun] = await Promise.all([
+          hasCoords && originLat != null && originLon != null
+            ? runTrackedTool({
+                agentExecutionId: execution.id,
+                toolName: 'geo_query',
+                inputParams: { action: 'route', originLat, originLon, destLat, destLon },
+                fn: () =>
+                  geoQueryTool.execute({ action: 'route', originLat, originLon, destLat, destLon }),
+              })
+            : Promise.resolve(null),
+          hasCoords
+            ? runTrackedTool({
+                agentExecutionId: execution.id,
+                toolName: 'geo_query',
+                inputParams: { action: 'pois', lat: destLat, lon: destLon, radiusMeters: 5000, limit: 6 },
+                fn: () =>
+                  geoQueryTool.execute({
+                    action: 'pois',
+                    lat: destLat,
+                    lon: destLon,
+                    radiusMeters: 5000,
+                    limit: 6,
+                  }),
+              })
+            : Promise.resolve(null),
+        ]);
+
+        const distanceKm = routeRun?.ok ? routeRun.data?.distanceKm ?? null : null;
+        const distanceType = routeRun?.ok ? routeRun.data?.distanceType || 'NO_DISPONIBLE' : 'NO_DISPONIBLE';
+        const durationMinutes = routeRun?.ok ? routeRun.data?.durationMinutes ?? null : null;
+        const routeGeoJson = routeRun?.ok ? routeRun.data?.routeGeoJson ?? null : null;
+        const pois = poisRun?.ok && Array.isArray(poisRun.data?.pois) ? poisRun.data.pois : [];
+
+        const validChunkIds = (dest.chunk_ids_citados || []).filter((id) => fragmentMap.has(id));
+        const verificationLevel =
+          hasCoords && validChunkIds.length > 0
+            ? 'verificado_rag_y_geo'
+            : hasCoords
+              ? 'verificado_geo'
+              : 'parcial';
+
+        const sourceRefsData = validChunkIds.map((chunkId) => {
+          const frag = fragmentMap.get(chunkId);
+          return {
+            documentChunkId: chunkId,
+            sourceType: 'rag_document',
+            sourceTitle: frag.documentName,
+            excerpt: frag.content.slice(0, 280),
+            relevanceScore: frag.score,
+          };
+        });
+
+        if (hasCoords) {
+          sourceRefsData.push({
+            sourceType: geoDest.data.provider === 'ors' ? 'ors' : 'osm_nominatim',
+            sourceTitle: geoDest.data.label || dest.ubicacion,
+            excerpt: `Coordenadas verificadas (${destLat.toFixed(4)}, ${destLon.toFixed(4)})`,
+          });
         }
-      }
 
-      let pois = [];
-      if (hasCoords) {
-        const poisRun = await runTrackedTool({
-          agentExecutionId: execution.id,
-          toolName: 'geo_query',
-          inputParams: { action: 'pois', lat: destLat, lon: destLon, radiusMeters: 5000, limit: 6 },
-          fn: () =>
-            geoQueryTool.execute({
-              action: 'pois',
-              lat: destLat,
-              lon: destLon,
-              radiusMeters: 5000,
-              limit: 6,
-            }),
-        });
-        if (poisRun.ok && Array.isArray(poisRun.data?.pois)) {
-          pois = poisRun.data.pois;
-        }
-      }
-
-      const validChunkIds = (dest.chunk_ids_citados || []).filter((id) => fragmentMap.has(id));
-      const verificationLevel = hasCoords && validChunkIds.length > 0
-        ? 'verificado_rag_y_geo'
-        : hasCoords
-          ? 'verificado_geo'
-          : 'parcial';
-
-      const sourceRefsData = validChunkIds.map((chunkId) => {
-        const frag = fragmentMap.get(chunkId);
-        return {
-          documentChunkId: chunkId,
-          sourceType: 'rag_document',
-          sourceTitle: frag.documentName,
-          excerpt: frag.content.slice(0, 280),
-          relevanceScore: frag.score,
-        };
-      });
-
-      if (hasCoords) {
-        sourceRefsData.push({
-          sourceType: geoDest.data.provider === 'ors' ? 'ors' : 'osm_nominatim',
-          sourceTitle: geoDest.data.label || dest.ubicacion,
-          excerpt: `Coordenadas verificadas (${destLat.toFixed(4)}, ${destLon.toFixed(4)})`,
-        });
-      }
-
-      const rec = await prisma.recommendation.create({
-        data: {
-          travelCaseId: travelCase.id,
-          destinationName: dest.nombre,
-          description: dest.descripcion,
-          locationLabel: hasCoords ? geoDest.data.label || dest.ubicacion : dest.ubicacion,
-          latitude: destLat,
-          longitude: destLon,
-          mainFeatures: dest.caracteristicas_principales,
-          reason: dest.motivo_recomendacion,
-          distanceKm,
-          distanceType,
-          durationMinutes,
-          possibleActivities: dest.actividades_posibles,
-          estimatedBudgetCop: dest.presupuesto_estimado_cop,
-          budgetIsEstimate: true,
-          verificationLevel,
-          sourceSummary: dest.fuente_resumen,
-          pois,
-          routeGeoJson,
-          sourceReferences: {
-            create: sourceRefsData,
+        return prisma.recommendation.create({
+          data: {
+            travelCaseId: travelCase.id,
+            destinationName: dest.nombre,
+            description: dest.descripcion,
+            locationLabel: hasCoords ? geoDest.data.label || dest.ubicacion : dest.ubicacion,
+            latitude: destLat,
+            longitude: destLon,
+            mainFeatures: dest.caracteristicas_principales,
+            reason: dest.motivo_recomendacion,
+            distanceKm,
+            distanceType,
+            durationMinutes,
+            possibleActivities: dest.actividades_posibles,
+            estimatedBudgetCop: dest.presupuesto_estimado_cop,
+            budgetIsEstimate: true,
+            verificationLevel,
+            sourceSummary: dest.fuente_resumen,
+            pois,
+            routeGeoJson,
+            sourceReferences: {
+              create: sourceRefsData,
+            },
           },
-        },
-        include: { sourceReferences: true },
-      });
-
-      savedRecommendations.push(rec);
-    }
+          include: { sourceReferences: true },
+        });
+      }),
+    );
 
     const durationMs = Date.now() - startedAt;
     await prisma.agentExecution.update({

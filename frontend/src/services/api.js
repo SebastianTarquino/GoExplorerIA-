@@ -63,4 +63,7 @@ export const api = {
 
   confirmItinerary: (itineraryId, confirmationToken) =>
     http.post(`/itineraries/${itineraryId}/confirm`, { confirmationToken }).then((r) => r.data),
+
+  sendChatMessage: (caseId, message) =>
+    http.post(`/chat/${caseId}`, { message }).then((r) => r.data),
 };
