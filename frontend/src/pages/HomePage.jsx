@@ -1,4 +1,5 @@
 import StatusPanel from '../components/StatusPanel.jsx';
+import TravelCaseForm from '../components/TravelCaseForm.jsx';
 
 const CAPABILITIES = [
   { title: 'Análisis multimodal', text: 'Describe tu viaje y adjunta una foto: la IA interpreta ambos.' },
@@ -10,7 +11,7 @@ const CAPABILITIES = [
 export default function HomePage() {
   return (
     <div className="mx-auto max-w-6xl px-4">
-      <section className="py-12 sm:py-16">
+      <section className="py-10 sm:py-12">
         <p className="text-sm font-semibold uppercase tracking-widest text-brand-600">Turismo inteligente</p>
         <h1 className="mt-2 max-w-3xl text-4xl font-extrabold leading-tight text-slate-900 sm:text-5xl">
           Planea tu próximo viaje con{' '}
@@ -24,7 +25,9 @@ export default function HomePage() {
         </p>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <TravelCaseForm />
+
+      <section className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {CAPABILITIES.map((c) => (
           <article key={c.title} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h3 className="font-semibold text-slate-900">{c.title}</h3>

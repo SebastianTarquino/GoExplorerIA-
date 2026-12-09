@@ -21,6 +21,8 @@ export default function Header() {
         </Link>
         <nav className="flex items-center gap-1">
           <NavLink to="/" end className={linkClass}>Inicio</NavLink>
+          <NavLink to="/history" className={linkClass}>Historial</NavLink>
+          <NavLink to="/documents" className={linkClass}>Documentos</NavLink>
         </nav>
       </div>
     </header>

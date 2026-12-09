@@ -34,4 +34,15 @@ http.interceptors.response.use(
 
 export const api = {
   health: () => http.get('/health').then((r) => r.data),
+
+  createCase: (formData) =>
+    http.post('/cases', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }).then((r) => r.data.case),
+
+  listCases: () => http.get('/cases').then((r) => r.data.cases),
+
+  getCase: (id) => http.get(`/cases/${id}`).then((r) => r.data.case),
+
+  deleteCase: (id) => http.delete(`/cases/${id}`).then((r) => r.data),
 };

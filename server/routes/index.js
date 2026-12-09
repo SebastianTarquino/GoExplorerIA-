@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import healthRoutes from './health.routes.js';
+import casesRoutes from './cases.routes.js';
 
 /**
  * Router raíz de la API. Cada módulo funcional se monta aquí
@@ -8,5 +9,6 @@ import healthRoutes from './health.routes.js';
 const router = Router();
 
 router.use('/health', healthRoutes);
+router.use('/cases', casesRoutes);
 
 export default router;
