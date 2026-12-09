@@ -1,4 +1,3 @@
-import { PDFParse } from 'pdf-parse';
 import Papa from 'papaparse';
 import { AppError } from './AppError.js';
 
@@ -38,6 +37,7 @@ export async function extractTextFromDocument({ buffer, filename, mimeType }) {
       throw AppError.badRequest('El archivo no corresponde a un PDF válido.');
     }
     try {
+      const { PDFParse } = await import('pdf-parse');
       const parser = new PDFParse({ data: new Uint8Array(buffer) });
       try {
         const parsed = await parser.getText();
