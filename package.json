@@ -31,11 +31,11 @@
     "multer": "^2.5.0",
     "papaparse": "^5.7.1",
     "pdf-parse": "^2.4.5",
+    "prisma": "^6.5.0",
     "zod": "^3.24.1"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
-    "prisma": "^6.5.0",
     "supertest": "^7.0.0",
     "vitest": "^3.0.5"
   }
