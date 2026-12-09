@@ -1,6 +1,6 @@
 import { prisma } from '../lib/prisma.js';
 import { AppError } from '../utils/AppError.js';
-import { runAnalystAgent } from '../agents/analyst.agent.js';
+import { orchestrateTravelCase } from '../orchestrator/orchestrator.js';
 
 /**
  * Redondea coordenadas a 3 decimales (~110 m) por minimización de datos (Ley 1581/2012).
@@ -8,14 +8,6 @@ import { runAnalystAgent } from '../agents/analyst.agent.js';
 function roundCoord(value) {
   if (typeof value !== 'number' || Number.isNaN(value)) return null;
   return Math.round(value * 1000) / 1000;
-}
-
-function resolveStatusFromAnalysis(structured) {
-  if (!structured.en_dominio) return 'OUT_OF_SCOPE';
-  if (structured.informacion_insuficiente || structured.contradicciones.length > 0) {
-    return 'NEEDS_CLARIFICATION';
-  }
-  return 'PENDING';
 }
 
 export async function createTravelCase({ userId, data, imageFile }) {
@@ -43,27 +35,11 @@ export async function createTravelCase({ userId, data, imageFile }) {
     },
   });
 
-  try {
-    const { structured } = await runAnalystAgent({
-      travelCase,
-      imageFile,
-      stepOrder: 1,
-    });
-
-    await prisma.travelCase.update({
-      where: { id: travelCase.id },
-      data: {
-        experienceType: structured.tipo_experiencia,
-        status: resolveStatusFromAnalysis(structured),
-      },
-    });
-  } catch (err) {
-    await prisma.travelCase.update({
-      where: { id: travelCase.id },
-      data: { status: 'FAILED', errorMessage: err.message },
-    });
-    throw err;
-  }
+  await orchestrateTravelCase({
+    travelCase,
+    imageFile,
+    startingStepOrder: 1,
+  });
 
   return getUserCaseById(userId, travelCase.id);
 }
@@ -88,27 +64,11 @@ export async function reanalyzeTravelCase({ userId, caseId, input }) {
 
   const nextStep = (existing.agentExecutions?.length || 0) + 1;
 
-  try {
-    const { structured } = await runAnalystAgent({
-      travelCase: updated,
-      imageFile: null,
-      stepOrder: nextStep,
-    });
-
-    await prisma.travelCase.update({
-      where: { id: updated.id },
-      data: {
-        experienceType: structured.tipo_experiencia,
-        status: resolveStatusFromAnalysis(structured),
-      },
-    });
-  } catch (err) {
-    await prisma.travelCase.update({
-      where: { id: updated.id },
-      data: { status: 'FAILED', errorMessage: err.message },
-    });
-    throw err;
-  }
+  await orchestrateTravelCase({
+    travelCase: updated,
+    imageFile: null,
+    startingStepOrder: nextStep,
+  });
 
   return getUserCaseById(userId, updated.id);
 }

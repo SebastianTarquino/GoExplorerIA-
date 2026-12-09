@@ -65,12 +65,38 @@ describe('API /api/cases + Agente 1 Analista (PostgreSQL + Gemini real)', () => 
 
     expect(created.originLat).toBe(4.711);
     expect(created.originLon).toBe(-74.072);
+    expect(created.status).toBe('COMPLETED');
     expect(created.analyses?.length).toBe(1);
     expect(created.analyses[0].inDomain).toBe(true);
     expect(created.analyses[0].imageAnalysis).toBeTruthy();
-    expect(created.agentExecutions?.length).toBe(1);
-    expect(created.agentExecutions[0].agentName).toBe('analyst');
-    expect(created.agentExecutions[0].status).toBe('SUCCESS');
+
+    // Orquestación de 3 agentes + herramientas verificables
+    expect(created.agentExecutions?.map((a) => a.agentName)).toEqual([
+      'analyst',
+      'researcher',
+      'planner',
+    ]);
+    const researcherExec = created.agentExecutions.find((a) => a.agentName === 'researcher');
+    expect(researcherExec.toolExecutions?.length).toBeGreaterThan(0);
+    expect(created.recommendations?.length).toBeGreaterThan(0);
+    expect(created.itineraries?.length).toBe(1);
+    expect(created.itineraries[0].status).toBe('DRAFT');
+    expect(created.itineraries[0].activities?.length).toBeGreaterThan(0);
+
+    // Herramienta 3: confirmar y guardar itinerario en PostgreSQL
+    const itinerary = created.itineraries[0];
+    const noTokenRes = await request(app)
+      .post(`/api/itineraries/${itinerary.id}/confirm`)
+      .set('X-Session-Id', sessionA)
+      .send({ confirmationToken: crypto.randomUUID() });
+    expect(noTokenRes.status).toBe(409);
+
+    const confirmRes = await request(app)
+      .post(`/api/itineraries/${itinerary.id}/confirm`)
+      .set('X-Session-Id', sessionA)
+      .send({ confirmationToken: itinerary.confirmationToken });
+    expect(confirmRes.status).toBe(200);
+    expect(confirmRes.body.status).toBe('SAVED');
 
     const forbiddenRes = await request(app)
       .get(`/api/cases/${created.id}`)
@@ -78,7 +104,7 @@ describe('API /api/cases + Agente 1 Analista (PostgreSQL + Gemini real)', () => 
     expect(forbiddenRes.status).toBe(403);
   });
 
-  it('detecta consulta ajena al propósito de la aplicación (OUT_OF_SCOPE)', async () => {
+  it('detecta consulta ajena al propósito de la aplicación (OUT_OF_SCOPE) y detiene el orquestador', async () => {
     const res = await request(app)
       .post('/api/cases')
       .set('X-Session-Id', sessionA)
@@ -90,5 +116,7 @@ describe('API /api/cases + Agente 1 Analista (PostgreSQL + Gemini real)', () => 
 
     expect(created.status).toBe('OUT_OF_SCOPE');
     expect(created.analyses[0].inDomain).toBe(false);
+    // El orquestador NO debe ejecutar Investigador ni Planificador
+    expect(created.agentExecutions?.map((a) => a.agentName)).toEqual(['analyst']);
   });
 });

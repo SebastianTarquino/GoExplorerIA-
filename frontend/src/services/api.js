@@ -60,4 +60,7 @@ export const api = {
     http.post('/documents/search', payload).then((r) => r.data),
 
   deleteDocument: (id) => http.delete(`/documents/${id}`).then((r) => r.data),
+
+  confirmItinerary: (itineraryId, confirmationToken) =>
+    http.post(`/itineraries/${itineraryId}/confirm`, { confirmationToken }).then((r) => r.data),
 };

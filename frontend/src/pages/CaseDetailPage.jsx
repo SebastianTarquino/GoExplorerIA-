@@ -11,6 +11,12 @@ const STATUS_STYLES = {
   OUT_OF_SCOPE: 'bg-slate-100 text-slate-700 border-slate-200',
 };
 
+const DISTANCE_LABELS = {
+  RUTA_ORS: 'Ruta verificada (OpenRouteService)',
+  LINEA_RECTA_CALCULADA: 'Distancia en línea recta calculada (Haversine)',
+  NO_DISPONIBLE: 'Distancia no disponible',
+};
+
 export default function CaseDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -22,6 +28,7 @@ export default function CaseDetailPage() {
   const [clarificationText, setClarificationText] = useState('');
   const [clarifyBudget, setClarifyBudget] = useState('');
   const [reanalyzing, setReanalyzing] = useState(false);
+  const [confirmingId, setConfirmingId] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -75,6 +82,26 @@ export default function CaseDetailPage() {
     }
   }
 
+  async function handleConfirmItinerary(itinerary) {
+    if (confirmingId) return;
+    const ok = window.confirm(
+      `¿Confirmas que deseas guardar definitivamente el itinerario "${itinerary.title}" en PostgreSQL?`,
+    );
+    if (!ok) return;
+
+    setConfirmingId(itinerary.id);
+    setError('');
+    try {
+      await api.confirmItinerary(itinerary.id, itinerary.confirmationToken);
+      const refreshed = await api.getCase(id);
+      setTravelCase(refreshed);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setConfirmingId('');
+    }
+  }
+
   if (loading) {
     return <div className="mx-auto max-w-5xl px-4 py-12 text-sm text-slate-500">Cargando caso de viaje…</div>;
   }
@@ -92,19 +119,33 @@ export default function CaseDetailPage() {
 
   const latestAnalysis = travelCase.analyses?.[0] || null;
   const structured = latestAnalysis?.rawStructuredJson || null;
+  const recommendations = travelCase.recommendations || [];
+  const latestItinerary = travelCase.itineraries?.[0] || null;
 
   const hasOrigin = typeof travelCase.originLat === 'number' && typeof travelCase.originLon === 'number';
   const origin = hasOrigin
     ? { lat: travelCase.originLat, lon: travelCase.originLon, label: travelCase.originLabel }
     : null;
 
-  const destinations = (travelCase.recommendations || []).map((r) => ({
+  const destinations = recommendations.map((r) => ({
     id: r.id,
     name: r.destinationName,
     locationLabel: r.locationLabel,
     lat: r.latitude,
     lon: r.longitude,
+    distanceKm: r.distanceKm,
+    distanceType: r.distanceType,
   }));
+
+  const pois = recommendations.flatMap((r) => (Array.isArray(r.pois) ? r.pois : []));
+  const routes = recommendations.map((r) => r.routeGeoJson).filter(Boolean);
+
+  // Agrupar actividades por día
+  const daysMap = new Map();
+  for (const act of latestItinerary?.activities || []) {
+    if (!daysMap.has(act.dayNumber)) daysMap.set(act.dayNumber, []);
+    daysMap.get(act.dayNumber).push(act);
+  }
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 space-y-6">
@@ -247,57 +288,180 @@ export default function CaseDetailPage() {
                     disabled={reanalyzing || (!clarificationText.trim() && clarifyBudget === '')}
                     className="rounded-lg bg-sky-700 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-800 disabled:opacity-50"
                   >
-                    {reanalyzing ? 'Reanalizando…' : 'Enviar aclaración y reanalizar'}
+                    {reanalyzing ? 'Procesando agentes…' : 'Enviar aclaración y planear'}
                   </button>
                 </form>
               )}
             </div>
           )}
+        </section>
+      )}
 
-          <div className="grid gap-4 text-xs text-slate-600 sm:grid-cols-2">
-            <div>
-              <span className="font-semibold text-slate-700">Términos de búsqueda: </span>
-              {structured.terminos_busqueda?.join(', ') || 'Ninguno'}
-            </div>
-            <div>
-              <span className="font-semibold text-slate-700">Herramientas sugeridas: </span>
-              {structured.herramientas_requeridas?.join(', ') || 'Ninguna'}
-            </div>
+      {recommendations.length > 0 && (
+        <section className="space-y-4">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+            Destinos recomendados (Agente 2 — Investigador)
+          </h2>
+          <div className="grid gap-4 md:grid-cols-2">
+            {recommendations.map((rec) => (
+              <article key={rec.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-lg font-bold text-slate-900">{rec.destinationName}</h3>
+                    <p className="text-xs text-slate-500">{rec.locationLabel}</p>
+                  </div>
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                    {rec.verificationLevel}
+                  </span>
+                </div>
+
+                <p className="text-sm text-slate-700">{rec.description}</p>
+                <p className="text-xs text-slate-600">
+                  <strong>Motivo:</strong> {rec.reason}
+                </p>
+
+                <div className="grid gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-700">
+                  <div>
+                    <strong>Distancia:</strong>{' '}
+                    {rec.distanceKm != null ? `${rec.distanceKm} km` : 'No verificada'} ·{' '}
+                    <span className="text-slate-500">{DISTANCE_LABELS[rec.distanceType]}</span>
+                    {rec.durationMinutes != null ? ` (~${rec.durationMinutes} min)` : ''}
+                  </div>
+                  <div>
+                    <strong>Presupuesto estimado:</strong>{' '}
+                    {rec.estimatedBudgetCop != null
+                      ? `$${rec.estimatedBudgetCop.toLocaleString('es-CO')} COP (estimación)`
+                      : 'No estimado'}
+                  </div>
+                  <div>
+                    <strong>Actividades:</strong> {(rec.possibleActivities || []).join(', ')}
+                  </div>
+                  {rec.sourceReferences?.length > 0 && (
+                    <div>
+                      <strong>Fuentes:</strong>{' '}
+                      {rec.sourceReferences.map((s) => s.sourceTitle).join(' · ')}
+                    </div>
+                  )}
+                </div>
+              </article>
+            ))}
           </div>
         </section>
       )}
 
-      {travelCase.status === 'PENDING' && (
-        <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
-          <strong>Análisis inicial completado.</strong> La recuperación RAG de documentos (Fase F), las rutas
-          geográficas (Fase G) y los agentes Investigador y Planificador (Fase H) se integrarán en las siguientes fases.
+      {(origin || destinations.length > 0) && (
+        <section className="space-y-2">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+            Mapa interactivo (origen, destinos, POIs y rutas)
+          </h2>
+          <MapView origin={origin} destinations={destinations} pois={pois} routes={routes} />
+        </section>
+      )}
+
+      {latestItinerary && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <span
+                className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                  latestItinerary.status === 'SAVED'
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : 'bg-amber-100 text-amber-800'
+                }`}
+              >
+                {latestItinerary.status === 'SAVED' ? 'Itinerario guardado' : 'Borrador (pendiente de confirmar)'}
+              </span>
+              <h2 className="mt-1 text-xl font-bold text-slate-900">{latestItinerary.title}</h2>
+              <p className="mt-1 text-sm text-slate-600">{latestItinerary.summary}</p>
+            </div>
+
+            {latestItinerary.status === 'DRAFT' && (
+              <button
+                type="button"
+                onClick={() => handleConfirmItinerary(latestItinerary)}
+                disabled={confirmingId === latestItinerary.id}
+                className="rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-brand-700 disabled:opacity-50"
+              >
+                {confirmingId === latestItinerary.id ? 'Guardando…' : 'Confirmar y guardar itinerario'}
+              </button>
+            )}
+          </div>
+
+          {latestItinerary.estimatedTotalCop != null && (
+            <p className="text-sm font-medium text-slate-800">
+              Costo total estimado: ${latestItinerary.estimatedTotalCop.toLocaleString('es-CO')} COP{' '}
+              <span className="text-xs font-normal text-slate-500">(valor referencial estimado)</span>
+            </p>
+          )}
+
+          {Array.isArray(latestItinerary.warnings) && latestItinerary.warnings.length > 0 && (
+            <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
+              <strong>Advertencias:</strong> {latestItinerary.warnings.join(' · ')}
+            </div>
+          )}
+
+          <div className="space-y-4">
+            {[...daysMap.entries()].map(([dayNum, acts]) => (
+              <div key={dayNum} className="rounded-xl border border-slate-200 p-4">
+                <h3 className="text-sm font-bold text-brand-700">Día {dayNum}</h3>
+                <ul className="mt-2 divide-y divide-slate-100">
+                  {acts.map((act) => (
+                    <li key={act.id} className="py-2.5 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-slate-900">
+                          {act.timeSlot} — {act.title}
+                        </span>
+                        {act.estimatedCostCop != null && (
+                          <span className="text-xs text-slate-600">
+                            ~${act.estimatedCostCop.toLocaleString('es-CO')} COP
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500">{act.placeName}</p>
+                      <p className="mt-1 text-xs text-slate-700">{act.description}</p>
+                      {act.sourceLabel && (
+                        <p className="mt-0.5 text-[11px] text-slate-400">Fuente: {act.sourceLabel}</p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
         </section>
       )}
 
       {travelCase.agentExecutions?.length > 0 && (
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-3">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-            Trazabilidad de agentes
+            Trazabilidad de agentes y herramientas
           </h2>
           <ul className="space-y-2 text-xs">
             {travelCase.agentExecutions.map((ex) => (
-              <li key={ex.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2">
-                <span className="font-medium text-slate-800">
-                  #{ex.stepOrder} · Agente {ex.agentName}
-                </span>
-                <span className="text-slate-500">
-                  {ex.status} {ex.durationMs != null ? `· ${ex.durationMs} ms` : ''}
-                </span>
+              <li key={ex.id} className="rounded-xl bg-slate-50 p-3 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-800">
+                    #{ex.stepOrder} · Agente {ex.agentName}
+                  </span>
+                  <span className="text-slate-500">
+                    {ex.status} {ex.durationMs != null ? `· ${ex.durationMs} ms` : ''}
+                  </span>
+                </div>
+                {ex.toolExecutions?.length > 0 && (
+                  <ul className="pl-3 border-l-2 border-brand-200 space-y-1">
+                    {ex.toolExecutions.map((t) => (
+                      <li key={t.id} className="flex items-center justify-between text-[11px] text-slate-600">
+                        <span>Herramienta: <strong>{t.toolName}</strong></span>
+                        <span>{t.status} {t.durationMs != null ? `(${t.durationMs} ms)` : ''}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>
         </section>
       )}
-
-      <section className="space-y-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Mapa interactivo</h2>
-        <MapView origin={origin} destinations={destinations} />
-      </section>
     </div>
   );
 }
