@@ -8,11 +8,10 @@
     "node": ">=20"
   },
   "scripts": {
-    "postinstall": "prisma generate",
     "dev": "concurrently -n api,web -c cyan,green \"npm:dev:api\" \"npm:dev:web\"",
     "dev:api": "node --watch server/dev.js",
     "dev:web": "npm --prefix frontend run dev",
-    "build": "prisma generate && npm --prefix frontend run build",
+    "build": "npx prisma generate && npm --prefix frontend run build",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
