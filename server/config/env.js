@@ -12,7 +12,7 @@ const EnvSchema = z.object({
   ALLOWED_ORIGINS: z.string().default('http://localhost:5173'),
   SESSION_SECRET: z.string().optional().default(''),
   GEMINI_API_KEY: z.string().optional().default(''),
-  GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
+  GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
   ORS_API_KEY: z.string().optional().default(''),
   NOMINATIM_USER_AGENT: z.string().default('GoExplorerIA/0.1 (proyecto academico)'),
   DATABASE_URL: z.string().optional().default(''),
