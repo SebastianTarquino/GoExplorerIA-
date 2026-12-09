@@ -47,3 +47,10 @@ export const CreateCaseSchema = z.object({
 export const CaseIdParamSchema = z.object({
   id: z.string().uuid('Identificador de caso inválido'),
 });
+
+export const ReanalyzeCaseSchema = z.object({
+  clarificationText: z.string().trim().min(2, 'Escribe una aclaración válida').max(1000).optional(),
+  budgetCop: optionalNumber(z.number().int().min(0).max(500_000_000)),
+  durationDays: optionalNumber(z.number().int().min(1).max(30)),
+  originLabel: z.string().trim().max(120).optional(),
+});

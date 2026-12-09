@@ -1,6 +1,11 @@
-import { CreateCaseSchema, CaseIdParamSchema } from '../schemas/case.schema.js';
+import {
+  CreateCaseSchema,
+  CaseIdParamSchema,
+  ReanalyzeCaseSchema,
+} from '../schemas/case.schema.js';
 import {
   createTravelCase,
+  reanalyzeTravelCase,
   listUserCases,
   getUserCaseById,
   deleteUserCase,
@@ -14,6 +19,17 @@ export async function createCase(req, res) {
     imageFile: req.file ?? null,
   });
   res.status(201).json({ case: created });
+}
+
+export async function analyzeCase(req, res) {
+  const { id } = CaseIdParamSchema.parse(req.params);
+  const input = ReanalyzeCaseSchema.parse(req.body);
+  const updated = await reanalyzeTravelCase({
+    userId: req.user.id,
+    caseId: id,
+    input,
+  });
+  res.json({ case: updated });
 }
 
 export async function listCases(req, res) {

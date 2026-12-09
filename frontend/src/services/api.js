@@ -44,5 +44,8 @@ export const api = {
 
   getCase: (id) => http.get(`/cases/${id}`).then((r) => r.data.case),
 
+  analyzeCase: (id, payload) =>
+    http.post(`/cases/${id}/analyze`, payload).then((r) => r.data.case),
+
   deleteCase: (id) => http.delete(`/cases/${id}`).then((r) => r.data),
 };
