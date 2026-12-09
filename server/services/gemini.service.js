@@ -78,20 +78,28 @@ export async function generateStructuredJson({
           ];
 
     let rawText = '';
-    try {
-      const response = await ai.models.generateContent({
-        model,
-        contents: [{ role: 'user', parts }],
-        config: {
-          systemInstruction,
-          temperature,
-          responseMimeType: 'application/json',
-          responseSchema,
-        },
-      });
-      rawText = response?.text || '';
-    } catch (err) {
-      throw mapGeminiError(err);
+    for (let netAttempt = 0; netAttempt < 2; netAttempt += 1) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: [{ role: 'user', parts }],
+          config: {
+            systemInstruction,
+            temperature,
+            responseMimeType: 'application/json',
+            responseSchema,
+          },
+        });
+        rawText = response?.text || '';
+        break;
+      } catch (err) {
+        const mapped = mapGeminiError(err);
+        if (netAttempt === 0 && mapped.status >= 500) {
+          await new Promise((r) => setTimeout(r, 1000));
+          continue;
+        }
+        throw mapped;
+      }
     }
 
     try {

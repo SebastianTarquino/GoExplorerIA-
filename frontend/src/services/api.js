@@ -48,4 +48,16 @@ export const api = {
     http.post(`/cases/${id}/analyze`, payload).then((r) => r.data.case),
 
   deleteCase: (id) => http.delete(`/cases/${id}`).then((r) => r.data),
+
+  listDocuments: () => http.get('/documents').then((r) => r.data.documents),
+
+  uploadDocument: (formData) =>
+    http.post('/documents', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }).then((r) => r.data),
+
+  searchDocuments: (payload) =>
+    http.post('/documents/search', payload).then((r) => r.data),
+
+  deleteDocument: (id) => http.delete(`/documents/${id}`).then((r) => r.data),
 };

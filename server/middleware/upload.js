@@ -63,3 +63,45 @@ export function optionalImageUpload(req, res, next) {
     next();
   });
 }
+
+const ALLOWED_DOC_MIMES = new Set([
+  'application/pdf',
+  'text/plain',
+  'text/csv',
+  'application/csv',
+  'application/vnd.ms-excel',
+]);
+const ALLOWED_DOC_EXTS = new Set(['.pdf', '.txt', '.csv']);
+
+const docUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: MAX_IMAGE_BYTES,
+    files: 1,
+  },
+  fileFilter(req, file, cb) {
+    const ext = file.originalname.slice(file.originalname.lastIndexOf('.')).toLowerCase();
+    if (!ALLOWED_DOC_EXTS.has(ext)) {
+      return cb(AppError.badRequest('Extensión no permitida. Solo se aceptan PDF, TXT o CSV.'));
+    }
+    if (file.mimetype && !ALLOWED_DOC_MIMES.has(file.mimetype) && file.mimetype !== 'application/octet-stream') {
+      return cb(AppError.badRequest(`Tipo MIME no permitido: ${file.mimetype}`));
+    }
+    cb(null, true);
+  },
+});
+
+export function requiredDocumentUpload(req, res, next) {
+  docUpload.single('file')(req, res, (err) => {
+    if (err) {
+      if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
+        return next(AppError.badRequest('El documento supera el límite máximo de 4 MB.'));
+      }
+      return next(err);
+    }
+    if (!req.file) {
+      return next(AppError.badRequest('Debes adjuntar un archivo PDF, TXT o CSV en el campo "file".'));
+    }
+    next();
+  });
+}
