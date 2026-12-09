@@ -12,10 +12,15 @@
     "dev:api": "node --watch server/dev.js",
     "dev:web": "npm --prefix frontend run dev",
     "build": "npm --prefix frontend run build",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "node prisma/seed.js",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@prisma/client": "^6.5.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
@@ -24,6 +29,7 @@
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
+    "prisma": "^6.5.0",
     "supertest": "^7.0.0",
     "vitest": "^3.0.5"
   }

@@ -11,6 +11,7 @@ describe('API base', () => {
       gemini: expect.any(Boolean),
       openRouteService: expect.any(Boolean),
       database: expect.any(Boolean),
+      databaseConnected: expect.any(Boolean),
     });
     const raw = JSON.stringify(res.body);
     if (process.env.GEMINI_API_KEY) expect(raw).not.toContain(process.env.GEMINI_API_KEY);

@@ -3,7 +3,8 @@ import { useHealth } from '../hooks/useHealth.js';
 const LABELS = {
   gemini: 'Gemini API',
   openRouteService: 'OpenRouteService',
-  database: 'PostgreSQL',
+  database: 'PostgreSQL (URL)',
+  databaseConnected: 'PostgreSQL (Conexión)',
 };
 
 function Dot({ ok }) {

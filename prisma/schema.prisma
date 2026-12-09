@@ -1,0 +1,373 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ============================================================
+// ENUMS
+// ============================================================
+
+enum TravelCaseStatus {
+  PENDING
+  NEEDS_CLARIFICATION
+  COMPLETED
+  FAILED
+  OUT_OF_SCOPE
+}
+
+enum ItineraryStatus {
+  DRAFT
+  SAVED
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum ExecutionStatus {
+  RUNNING
+  SUCCESS
+  FAILED
+  SKIPPED
+}
+
+enum DocumentStatus {
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum DistanceType {
+  RUTA_ORS
+  LINEA_RECTA_CALCULADA
+  NO_DISPONIBLE
+}
+
+// ============================================================
+// ENTIDADES PRINCIPALES
+// ============================================================
+
+/// Usuario o sesión anónima identificada por hash HMAC del X-Session-Id.
+/// No almacena contraseñas, claves API ni datos personales innecesarios.
+model User {
+  id             String   @id @default(uuid()) @db.Uuid
+  sessionKeyHash String   @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  travelCases TravelCase[]
+  documents   Document[]
+
+  @@map("users")
+}
+
+/// Caso de viaje creado a partir de la solicitud del usuario.
+model TravelCase {
+  id            String           @id @default(uuid()) @db.Uuid
+  userId        String           @db.Uuid
+  queryText     String           @db.Text
+  budgetCop     Int?
+  durationDays  Int?
+  preferences   Json             @default("[]")
+  experienceType String?
+  originLabel   String?
+  /// Coordenadas redondeadas a 3 decimales (~100 m) por minimización de datos (Ley 1581/2012)
+  originLat     Float?
+  originLon     Float?
+  status        TravelCaseStatus @default(PENDING)
+  errorMessage  String?          @db.Text
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analyses        Analysis[]
+  recommendations Recommendation[]
+  itineraries     Itinerary[]
+  conversation    Conversation?
+  agentExecutions AgentExecution[]
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([status])
+  @@map("travel_cases")
+}
+
+/// Resultado del Agente 1 (Analista de experiencias) y metadatos de la imagen adjunta.
+/// La imagen binaria no se almacena en BD (minimización de datos).
+model Analysis {
+  id                    String   @id @default(uuid()) @db.Uuid
+  travelCaseId          String   @db.Uuid
+  experienceType        String?
+  extractedPreferences  Json     @default("[]")
+  imageAnalysis         String?  @db.Text
+  imageMimeType         String?
+  imageSizeBytes        Int?
+  imageSha256           String?
+  inDomain              Boolean  @default(true)
+  insufficientInfo      Boolean  @default(false)
+  clarifications        Json     @default("[]")
+  contradictions        Json     @default("[]")
+  requiredTools         Json     @default("[]")
+  searchTerms           Json     @default("[]")
+  rawStructuredJson     Json
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  travelCase TravelCase @relation(fields: [travelCaseId], references: [id], onDelete: Cascade)
+
+  @@index([travelCaseId])
+  @@map("analyses")
+}
+
+/// Destinos recomendados por el Agente 2 (Investigador turístico).
+model Recommendation {
+  id                String       @id @default(uuid()) @db.Uuid
+  travelCaseId      String       @db.Uuid
+  destinationName   String
+  description       String       @db.Text
+  locationLabel     String
+  latitude          Float?
+  longitude         Float?
+  mainFeatures      Json         @default("[]")
+  reason            String       @db.Text
+  distanceKm        Float?
+  distanceType      DistanceType @default(NO_DISPONIBLE)
+  durationMinutes   Int?
+  possibleActivities Json        @default("[]")
+  estimatedBudgetCop Int?
+  budgetIsEstimate  Boolean      @default(true)
+  verificationLevel String       @default("parcial")
+  sourceSummary     String?      @db.Text
+  pois              Json         @default("[]")
+  routeGeoJson      Json?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  travelCase       TravelCase        @relation(fields: [travelCaseId], references: [id], onDelete: Cascade)
+  sourceReferences SourceReference[]
+
+  @@index([travelCaseId])
+  @@map("recommendations")
+}
+
+/// Itinerario generado (DRAFT) y confirmado por el usuario (SAVED).
+model Itinerary {
+  id                 String          @id @default(uuid()) @db.Uuid
+  travelCaseId       String          @db.Uuid
+  title              String
+  summary            String?         @db.Text
+  totalDays          Int
+  estimatedTotalCop  Int?
+  warnings           Json            @default("[]")
+  alternatives       Json            @default("[]")
+  status             ItineraryStatus @default(DRAFT)
+  confirmationToken  String?         @unique
+  confirmedAt        DateTime?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  travelCase TravelCase          @relation(fields: [travelCaseId], references: [id], onDelete: Cascade)
+  activities ItineraryActivity[]
+
+  @@index([travelCaseId, status])
+  @@map("itineraries")
+}
+
+/// Actividades ordenadas por día dentro de un itinerario.
+model ItineraryActivity {
+  id               String   @id @default(uuid()) @db.Uuid
+  itineraryId      String   @db.Uuid
+  dayNumber        Int
+  orderIndex       Int
+  timeSlot         String?
+  title            String
+  placeName        String
+  description      String?  @db.Text
+  latitude         Float?
+  longitude        Float?
+  estimatedCostCop Int?
+  isEstimate       Boolean  @default(true)
+  sourceLabel      String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  itinerary Itinerary @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
+
+  @@index([itineraryId, dayNumber, orderIndex])
+  @@map("itinerary_activities")
+}
+
+// ============================================================
+// CHAT CONTEXTUAL Y MEMORIA
+// ============================================================
+
+model Conversation {
+  id           String   @id @default(uuid()) @db.Uuid
+  travelCaseId String   @unique @db.Uuid
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  travelCase TravelCase @relation(fields: [travelCaseId], references: [id], onDelete: Cascade)
+  messages   Message[]
+
+  @@map("conversations")
+}
+
+model Message {
+  id             String      @id @default(uuid()) @db.Uuid
+  conversationId String      @db.Uuid
+  role           MessageRole
+  content        String      @db.Text
+  metadata       Json?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  conversation     Conversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sourceReferences SourceReference[]
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+// ============================================================
+// DOCUMENTOS Y RAG
+// ============================================================
+
+model Document {
+  id           String         @id @default(uuid()) @db.Uuid
+  uploadedById String?        @db.Uuid
+  filename     String
+  mimeType     String
+  sizeBytes    Int
+  sha256       String         @unique
+  storagePath  String?
+  category     String?
+  status       DocumentStatus @default(PROCESSING)
+  errorMessage String?        @db.Text
+  chunkCount   Int            @default(0)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  uploadedBy User?           @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  chunks     DocumentChunk[]
+
+  @@index([status])
+  @@map("documents")
+}
+
+model DocumentChunk {
+  id         String   @id @default(uuid()) @db.Uuid
+  documentId String   @db.Uuid
+  chunkIndex Int
+  content    String   @db.Text
+  tokenCount Int?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  document         Document          @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  sourceReferences SourceReference[]
+
+  @@unique([documentId, chunkIndex])
+  @@index([documentId])
+  @@map("document_chunks")
+}
+
+// ============================================================
+// TRAZABILIDAD DE AGENTES, HERRAMIENTAS Y FUENTES
+// ============================================================
+
+model AgentExecution {
+  id            String          @id @default(uuid()) @db.Uuid
+  travelCaseId  String          @db.Uuid
+  agentName     String
+  stepOrder     Int
+  inputSummary  Json
+  outputJson    Json?
+  status        ExecutionStatus @default(RUNNING)
+  durationMs    Int?
+  errorMessage  String?         @db.Text
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  travelCase     TravelCase      @relation(fields: [travelCaseId], references: [id], onDelete: Cascade)
+  toolExecutions ToolExecution[]
+
+  @@index([travelCaseId, stepOrder])
+  @@map("agent_executions")
+}
+
+model ToolExecution {
+  id               String          @id @default(uuid()) @db.Uuid
+  agentExecutionId String          @db.Uuid
+  toolName         String
+  inputParams      Json
+  outputResult     Json?
+  status           ExecutionStatus @default(RUNNING)
+  durationMs       Int?
+  errorMessage     String?         @db.Text
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  agentExecution AgentExecution @relation(fields: [agentExecutionId], references: [id], onDelete: Cascade)
+
+  @@index([agentExecutionId])
+  @@index([toolName])
+  @@map("tool_executions")
+}
+
+model SourceReference {
+  id               String   @id @default(uuid()) @db.Uuid
+  documentChunkId  String?  @db.Uuid
+  recommendationId String?  @db.Uuid
+  messageId        String?  @db.Uuid
+  sourceType       String   // "rag_document" | "osm_nominatim" | "ors" | "overpass"
+  sourceTitle      String
+  excerpt          String?  @db.Text
+  relevanceScore   Float?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  documentChunk  DocumentChunk?  @relation(fields: [documentChunkId], references: [id], onDelete: SetNull)
+  recommendation Recommendation? @relation(fields: [recommendationId], references: [id], onDelete: Cascade)
+  message        Message?        @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([recommendationId])
+  @@index([messageId])
+  @@index([documentChunkId])
+  @@map("source_references")
+}
+
+// ============================================================
+// CACHÉ GEOGRÁFICA Y CONTROL DE TASA (SERVERLESS-SAFE)
+// ============================================================
+
+model GeoCache {
+  id        String   @id @default(uuid()) @db.Uuid
+  cacheKey  String   @unique
+  provider  String   // "ors" | "nominatim" | "overpass"
+  payload   Json
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([expiresAt])
+  @@map("geo_cache")
+}
+
+model RateLimitBucket {
+  id          String   @id @default(uuid()) @db.Uuid
+  bucketKey   String   @unique
+  count       Int      @default(0)
+  windowStart DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("rate_limit_buckets")
+}
