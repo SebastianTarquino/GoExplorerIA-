@@ -1,15 +1,29 @@
 @import "tailwindcss";
 
-/* Identidad visual: viajes, naturaleza y tecnología */
 @theme {
-  --color-brand-50: #ecfdf5;
-  --color-brand-100: #d1fae5;
-  --color-brand-500: #10b981;
-  --color-brand-600: #0f766e;
-  --color-brand-700: #115e59;
-  --color-sky-brand: #0369a1;
-  --color-sun: #fbbf24;
-  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  /* Paleta oficial GoExplorerIA */
+  --color-forest: #173D32;
+  --color-pine: #267A58;
+  --color-pine-soft: #E8F3EC;
+  --color-canvas: #F7F8F5;
+  --color-ink: #17251F;
+  --color-muted: #758078;
+  --color-amber-warm: #E5A65B;
+
+  /* Alias compatibles con componentes existentes */
+  --color-brand-50: #E8F3EC;
+  --color-brand-100: #D1E7DA;
+  --color-brand-500: #267A58;
+  --color-brand-600: #267A58;
+  --color-brand-700: #173D32;
+  --color-sky-brand: #173D32;
+
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 html, body, #root {
@@ -17,5 +31,12 @@ html, body, #root {
 }
 
 body {
-  @apply bg-slate-50 text-slate-800 antialiased;
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: var(--font-display);
 }

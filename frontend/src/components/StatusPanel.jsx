@@ -1,57 +1,55 @@
+import { RefreshCw } from 'lucide-react';
 import { useHealth } from '../hooks/useHealth.js';
 
 const LABELS = {
-  gemini: 'Gemini API',
+  gemini: 'Gemini IA',
   openRouteService: 'OpenRouteService',
-  database: 'PostgreSQL (URL)',
-  databaseConnected: 'PostgreSQL (Conexión)',
+  database: 'PostgreSQL',
+  databaseConnected: 'Conexión BD',
 };
 
-function Dot({ ok }) {
-  return <span className={`inline-block h-2.5 w-2.5 rounded-full ${ok ? 'bg-brand-500' : 'bg-amber-400'}`} />;
-}
-
-/** Panel con el estado REAL del backend (consulta /api/health). */
 export default function StatusPanel() {
   const { data, error, loading, refresh } = useHealth();
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Estado del sistema</h2>
+    <section className="rounded-2xl border border-black/8 bg-white px-5 py-4 shadow-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted">
+            Estado del sistema
+          </span>
+
+          {error && (
+            <span className="text-xs font-medium text-red-600">API no disponible: {error}</span>
+          )}
+
+          {data && (
+            <div className="flex flex-wrap items-center gap-2">
+              {Object.entries(data.integrations).map(([key, ok]) => (
+                <span
+                  key={key}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
+                    ok ? 'bg-pine-soft text-forest' : 'bg-amber-50 text-amber-800'
+                  }`}
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full ${ok ? 'bg-pine' : 'bg-amber-500'}`} />
+                  {LABELS[key] ?? key}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
         <button
           type="button"
           onClick={refresh}
           disabled={loading}
-          className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700 disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-full border border-black/10 px-3 py-1 text-xs font-medium text-muted transition hover:border-pine hover:text-forest disabled:opacity-50"
         >
-          {loading ? 'Consultando…' : 'Actualizar'}
+          <RefreshCw className={`h-3 w-3 ${loading ? 'animate-spin' : ''}`} />
+          {loading ? 'Verificando…' : 'Actualizar'}
         </button>
       </div>
-
-      {error && (
-        <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-          API no disponible: {error}
-        </p>
-      )}
-
-      {data && (
-        <>
-          <p className="mt-3 flex items-center gap-2 text-sm">
-            <Dot ok /> API <strong>{data.status}</strong>
-            <span className="text-slate-400">· v{data.version} · {data.environment}</span>
-          </p>
-          <ul className="mt-3 grid gap-2 sm:grid-cols-3">
-            {Object.entries(data.integrations).map(([key, ok]) => (
-              <li key={key} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">
-                <Dot ok={ok} />
-                <span>{LABELS[key] ?? key}</span>
-                <span className="ml-auto text-xs text-slate-500">{ok ? 'configurado' : 'pendiente'}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
     </section>
   );
 }

@@ -1,28 +1,42 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+  MapPin,
+  Navigation,
+  Wallet,
+  Calendar,
+  Sparkles,
+  UploadCloud,
+  X,
+  Trees,
+  Mountain,
+  Landmark,
+  Utensils,
+  Coffee,
+  Camera,
+  Loader2,
+} from 'lucide-react';
 import { api } from '../services/api.js';
 import { prepareImageForUpload } from '../utils/imageCompress.js';
 
 const PREFERENCES = [
-  'Naturaleza',
-  'Aventura',
-  'Cultura',
-  'Gastronomía',
-  'Relajación',
-  'Ecoturismo',
-  'Historia',
-  'Fotografía',
+  { label: 'Naturaleza', icon: Trees },
+  { label: 'Aventura', icon: Mountain },
+  { label: 'Cultura', icon: Landmark },
+  { label: 'Gastronomía', icon: Utensils },
+  { label: 'Descanso', icon: Coffee },
+  { label: 'Fotografía', icon: Camera },
 ];
 
 const DURATIONS = [
-  { value: 1, label: '1 día (pasadía)' },
-  { value: 2, label: '2 días (fin de semana)' },
+  { value: 1, label: '1 día (Pasadía)' },
+  { value: 2, label: '2 días (Fin de semana)' },
   { value: 3, label: '3 días' },
   { value: 5, label: '5 días' },
   { value: 7, label: '7 días o más' },
 ];
 
-export default function TravelCaseForm() {
+export default function TravelCaseForm({ prefillDestination = '' }) {
   const navigate = useNavigate();
   const [queryText, setQueryText] = useState('');
   const [budgetCop, setBudgetCop] = useState('');
@@ -33,8 +47,17 @@ export default function TravelCaseForm() {
   const [geoStatus, setGeoStatus] = useState('');
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState('');
+  const [isDragging, setIsDragging] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (prefillDestination) {
+      setQueryText(
+        `Quiero planear un viaje a ${prefillDestination} disfrutando su entorno, actividades locales y gastronomía.`,
+      );
+    }
+  }, [prefillDestination]);
 
   function togglePref(pref) {
     setSelectedPrefs((prev) =>
@@ -48,7 +71,7 @@ export default function TravelCaseForm() {
       setGeoStatus('Tu navegador no soporta geolocalización.');
       return;
     }
-    setGeoStatus('Solicitando permiso de ubicación…');
+    setGeoStatus('Solicitando autorización de ubicación…');
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const lat = Math.round(pos.coords.latitude * 1000) / 1000;
@@ -60,22 +83,17 @@ export default function TravelCaseForm() {
         setCoords(null);
         setGeoStatus(
           err.code === err.PERMISSION_DENIED
-            ? 'Permiso de ubicación denegado. Puedes escribir tu ciudad de origen.'
-            : 'No se pudo obtener la ubicación actual.',
+            ? 'Permiso denegado. Puedes escribir tu ciudad de origen.'
+            : 'No se pudo obtener tu ubicación actual.',
         );
       },
       { enableHighAccuracy: false, timeout: 10_000 },
     );
   }
 
-  async function handleImageChange(e) {
+  async function processImageFile(file) {
     setError('');
-    const file = e.target.files?.[0];
-    if (!file) {
-      setImageFile(null);
-      setImagePreview('');
-      return;
-    }
+    if (!file) return;
     try {
       const prepared = await prepareImageForUpload(file);
       setImageFile(prepared);
@@ -85,6 +103,18 @@ export default function TravelCaseForm() {
       setImageFile(null);
       setImagePreview('');
     }
+  }
+
+  function handleImageDrop(e) {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer?.files?.[0];
+    if (file) processImageFile(file);
+  }
+
+  function clearImage() {
+    setImageFile(null);
+    setImagePreview('');
   }
 
   async function handleSubmit(e) {
@@ -112,7 +142,7 @@ export default function TravelCaseForm() {
       const details = Array.isArray(err.details)
         ? err.details.map((d) => d.message).join('. ')
         : '';
-      setError(details || err.message || 'No se pudo registrar la solicitud.');
+      setError(details || err.message || 'No se pudo generar la experiencia.');
     } finally {
       setSubmitting(false);
     }
@@ -121,165 +151,230 @@ export default function TravelCaseForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
+      className="rounded-3xl border border-black/8 bg-white p-6 shadow-sm sm:p-8"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-black/5 pb-5">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Nueva experiencia de viaje</h2>
-          <p className="text-sm text-slate-500">
-            Cuéntanos qué buscas, tu presupuesto y preferencias. Si quieres, adjunta una foto de referencia.
-          </p>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-pine-soft px-3 py-1 text-xs font-semibold text-forest">
+            <Sparkles className="h-3.5 w-3.5 text-pine" />
+            Planificador Inteligente
+          </span>
+          <h2 className="mt-2 font-display text-2xl font-bold text-ink">
+            Diseña tu próxima experiencia
+          </h2>
         </div>
+        <p className="max-w-md text-xs text-muted">
+          Nuestros agentes analizan tu solicitud, consultan documentos turísticos reales y verifican rutas en OpenStreetMap.
+        </p>
       </div>
 
-      <div className="mt-6 space-y-5">
-        <div>
-          <label htmlFor="queryText" className="block text-sm font-medium text-slate-700">
-            ¿Qué experiencia buscas? *
-          </label>
-          <textarea
-            id="queryText"
-            required
-            minLength={8}
-            maxLength={2000}
-            rows={3}
-            value={queryText}
-            onChange={(e) => setQueryText(e.target.value)}
-            placeholder="Ej. Quiero conocer un lugar natural, tranquilo y económico cerca de Bogotá para el fin de semana..."
-            className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-          />
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <label htmlFor="budgetCop" className="block text-sm font-medium text-slate-700">
-              Presupuesto estimado (COP)
-            </label>
-            <input
-              id="budgetCop"
-              type="number"
-              min={0}
-              step={10000}
-              value={budgetCop}
-              onChange={(e) => setBudgetCop(e.target.value)}
-              placeholder="Ej. 350000"
-              className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="durationDays" className="block text-sm font-medium text-slate-700">
-              Duración del viaje
-            </label>
-            <select
-              id="durationDays"
-              value={durationDays}
-              onChange={(e) => setDurationDays(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-            >
-              {DURATIONS.map((d) => (
-                <option key={d.value} value={d.value}>
-                  {d.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="originLabel" className="block text-sm font-medium text-slate-700">
-              Ciudad de origen (opcional)
-            </label>
+      {/* Composición horizontal de 2 columnas */}
+      <div className="mt-6 grid gap-8 lg:grid-cols-12">
+        {/* Columna izquierda: Origen, Presupuesto, Duración */}
+        <div className="space-y-5 lg:col-span-5">
+          <div className="rounded-2xl border border-black/8 bg-canvas p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="originLabel" className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink">
+                <MapPin className="h-3.5 w-3.5 text-pine" />
+                Ubicación de origen
+              </label>
+              <button
+                type="button"
+                onClick={handleRequestLocation}
+                className="inline-flex items-center gap-1 rounded-full border border-pine/30 bg-white px-3 py-1 text-xs font-medium text-forest transition hover:border-pine hover:bg-pine-soft"
+              >
+                <Navigation className="h-3 w-3 text-pine" />
+                {coords ? 'Ubicación activa' : 'Usar ubicación actual'}
+              </button>
+            </div>
             <input
               id="originLabel"
               type="text"
               maxLength={120}
               value={originLabel}
               onChange={(e) => setOriginLabel(e.target.value)}
-              placeholder="Ej. Bogotá, Medellín"
-              className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              placeholder="Ej. Bogotá, Medellín, Cali…"
+              className="w-full rounded-xl border border-black/10 bg-white px-3.5 py-2.5 text-sm text-ink transition focus:border-pine focus:outline-none focus:ring-2 focus:ring-pine/15"
             />
-          </div>
-        </div>
-
-        <div>
-          <span className="block text-sm font-medium text-slate-700">Preferencias turísticas</span>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {PREFERENCES.map((pref) => {
-              const active = selectedPrefs.includes(pref);
-              return (
-                <button
-                  key={pref}
-                  type="button"
-                  onClick={() => togglePref(pref)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-                    active
-                      ? 'bg-brand-600 text-white shadow-sm'
-                      : 'border border-slate-300 bg-slate-50 text-slate-700 hover:border-brand-500'
-                  }`}
-                >
-                  {pref}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="rounded-xl border border-dashed border-slate-300 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-medium text-slate-700">Ubicación actual</span>
-              <button
-                type="button"
-                onClick={handleRequestLocation}
-                className="rounded-lg border border-brand-600 px-3 py-1.5 text-xs font-medium text-brand-700 hover:bg-brand-50"
-              >
-                {coords ? 'Actualizar ubicación' : 'Usar mi ubicación'}
-              </button>
-            </div>
-            <p className="mt-2 text-xs text-slate-500">
-              {geoStatus || 'Autoriza el acceso si deseas calcular rutas desde tu ubicación aproximada.'}
-            </p>
+            {geoStatus && (
+              <p className="text-[11px] font-medium text-pine">{geoStatus}</p>
+            )}
           </div>
 
-          <div className="rounded-xl border border-dashed border-slate-300 p-4">
-            <label htmlFor="imageInput" className="block text-sm font-medium text-slate-700">
-              Imagen de referencia (opcional, máx. 4 MB)
-            </label>
-            <input
-              id="imageInput"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={handleImageChange}
-              className="mt-2 block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-brand-700 hover:file:bg-brand-100"
-            />
-            {imagePreview && (
-              <img
-                src={imagePreview}
-                alt="Vista previa de referencia"
-                className="mt-3 h-24 w-36 rounded-lg object-cover border border-slate-200"
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+            <div>
+              <label htmlFor="budgetCop" className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink">
+                <Wallet className="h-3.5 w-3.5 text-pine" />
+                Presupuesto disponible (COP)
+              </label>
+              <input
+                id="budgetCop"
+                type="number"
+                min={0}
+                step={10000}
+                value={budgetCop}
+                onChange={(e) => setBudgetCop(e.target.value)}
+                placeholder="Ej. 450000"
+                className="mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3.5 py-2.5 text-sm text-ink transition focus:border-pine focus:outline-none focus:ring-2 focus:ring-pine/15"
               />
+            </div>
+
+            <div>
+              <label htmlFor="durationDays" className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink">
+                <Calendar className="h-3.5 w-3.5 text-pine" />
+                Duración del viaje
+              </label>
+              <select
+                id="durationDays"
+                value={durationDays}
+                onChange={(e) => setDurationDays(e.target.value)}
+                className="mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3.5 py-2.5 text-sm text-ink transition focus:border-pine focus:outline-none focus:ring-2 focus:ring-pine/15"
+              >
+                {DURATIONS.map((d) => (
+                  <option key={d.value} value={d.value}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Columna derecha: Preferencias, Descripción, Drag & Drop */}
+        <div className="space-y-5 lg:col-span-7">
+          <div>
+            <span className="block text-xs font-semibold uppercase tracking-wide text-ink">
+              Preferencias turísticas
+            </span>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {PREFERENCES.map(({ label, icon: Icon }) => {
+                const active = selectedPrefs.includes(label);
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => togglePref(label)}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                      active
+                        ? 'bg-forest text-white shadow-xs'
+                        : 'border border-black/10 bg-canvas text-ink hover:border-pine hover:bg-pine-soft'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="queryText" className="block text-xs font-semibold uppercase tracking-wide text-ink">
+              Describe tu experiencia ideal *
+            </label>
+            <textarea
+              id="queryText"
+              required
+              minLength={8}
+              maxLength={2000}
+              rows={3}
+              value={queryText}
+              onChange={(e) => setQueryText(e.target.value)}
+              placeholder="Ej. Busco un lugar tranquilo entre montañas o cafetales para desconectarme el fin de semana, hacer senderismo y probar comida local…"
+              className="mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3.5 py-2.5 text-sm text-ink transition focus:border-pine focus:outline-none focus:ring-2 focus:ring-pine/15"
+            />
+          </div>
+
+          {/* Drag & Drop para imagen multimodal */}
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={handleImageDrop}
+            className={`relative rounded-2xl border-2 border-dashed p-4 transition ${
+              isDragging
+                ? 'border-pine bg-pine-soft/60'
+                : 'border-black/12 bg-canvas hover:border-pine/50'
+            }`}
+          >
+            {imagePreview ? (
+              <div className="flex items-center gap-4">
+                <img
+                  src={imagePreview}
+                  alt="Referencia visual del viaje"
+                  className="h-20 w-28 rounded-xl object-cover border border-black/10"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-ink">{imageFile?.name}</p>
+                  <p className="text-xs text-muted">
+                    Imagen lista para análisis multimodal con Gemini
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={clearImage}
+                  className="rounded-lg border border-black/10 bg-white p-2 text-muted hover:text-red-600"
+                  aria-label="Quitar imagen"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <label htmlFor="imageInput" className="flex cursor-pointer items-center gap-4">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-pine shadow-2xs">
+                  <UploadCloud className="h-5 w-5" />
+                </div>
+                <div className="text-left">
+                  <p className="text-sm font-medium text-ink">
+                    Arrastra una fotografía de inspiración o{' '}
+                    <span className="text-pine underline">selecciónala</span>
+                  </p>
+                  <p className="text-xs text-muted">
+                    Opcional · JPG, PNG o WebP (máx. 4 MB) — la IA analizará el paisaje
+                  </p>
+                </div>
+                <input
+                  id="imageInput"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(e) => processImageFile(e.target.files?.[0])}
+                  className="sr-only"
+                />
+              </label>
             )}
           </div>
         </div>
+      </div>
 
-        {error && (
-          <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
-            {error}
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-          <p className="text-xs text-slate-500">
-            Tu solicitud se guarda en PostgreSQL asociada a tu sesión anónima.
-          </p>
-          <button
-            type="submit"
-            disabled={submitting}
-            className="rounded-xl bg-brand-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:opacity-60"
-          >
-            {submitting ? 'Guardando experiencia…' : 'Analizar y planear viaje →'}
-          </button>
+      {error && (
+        <div className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+          {error}
         </div>
+      )}
+
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-black/5 pt-5">
+        <p className="text-xs text-muted">
+          Persistencia garantizada en PostgreSQL · Respuestas con fuentes verificables
+        </p>
+        <button
+          type="submit"
+          disabled={submitting}
+          className="inline-flex items-center gap-2 rounded-full bg-forest px-7 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-pine disabled:opacity-60"
+        >
+          {submitting ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Orquestando agentes IA…
+            </>
+          ) : (
+            <>
+              <Sparkles className="h-4 w-4 text-amber-warm" />
+              Generar mi experiencia con IA
+            </>
+          )}
+        </button>
       </div>
     </form>
   );
