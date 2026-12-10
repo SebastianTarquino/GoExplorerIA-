@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { api } from '../services/api.js';
 import BotAvatar from './BotAvatar.jsx';
 
@@ -9,6 +9,72 @@ const SUGGESTED_QUESTIONS = [
   '¿Puedes cambiar el orden de las actividades?',
   '¿Qué otro destino me recomiendas?',
 ];
+
+/**
+ * Renderiza Markdown básico (**negrita**, *cursiva* y listas "- ") en nodos React seguros (sin innerHTML).
+ */
+function renderInline(text) {
+  const tokens = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+  return tokens.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-slate-900">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return (
+        <em key={idx} className="italic text-slate-700">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+    return <Fragment key={idx}>{part}</Fragment>;
+  });
+}
+
+function FormattedMessage({ content }) {
+  const lines = String(content || '').split('\n');
+  const blocks = [];
+  let listItems = [];
+
+  const flushList = () => {
+    if (listItems.length > 0) {
+      blocks.push({ type: 'list', items: listItems });
+      listItems = [];
+    }
+  };
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (/^[-*]\s+/.test(trimmed)) {
+      listItems.push(trimmed.replace(/^[-*]\s+/, ''));
+    } else {
+      flushList();
+      if (trimmed) {
+        blocks.push({ type: 'p', text: line });
+      }
+    }
+  }
+  flushList();
+
+  return (
+    <div className="space-y-2 leading-relaxed">
+      {blocks.map((b, i) =>
+        b.type === 'list' ? (
+          <ul key={i} className="list-disc space-y-1 pl-5">
+            {b.items.map((item, j) => (
+              <li key={j}>{renderInline(item)}</li>
+            ))}
+          </ul>
+        ) : (
+          <p key={i}>{renderInline(b.text)}</p>
+        ),
+      )}
+    </div>
+  );
+}
 
 export default function CaseChat({ caseId, initialMessages = [] }) {
   const [messages, setMessages] = useState(initialMessages);
@@ -116,7 +182,7 @@ export default function CaseChat({ caseId, initialMessages = [] }) {
                 <div key={m.id} className="flex items-start gap-2.5">
                   <BotAvatar size={34} className="mt-0.5" />
                   <div className="max-w-[85%] rounded-2xl rounded-tl-sm border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 shadow-sm">
-                    <p className="whitespace-pre-line leading-relaxed">{m.content}</p>
+                    <FormattedMessage content={m.content} />
                     {m.sourceReferences?.length > 0 && (
                       <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2">
                         <span className="text-[11px] font-medium text-slate-400">Fuentes:</span>
