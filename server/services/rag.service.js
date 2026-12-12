@@ -21,8 +21,11 @@ export async function ingestDocument({
 
   const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
 
-  const existing = await prisma.document.findUnique({ where: { sha256 } });
-  if (existing && existing.status === 'READY') {
+  const existing = await prisma.document.findUnique({
+    where: { sha256 },
+    include: { _count: { select: { chunks: true } } },
+  });
+  if (existing && existing.status === 'READY' && existing._count.chunks > 0) {
     return { document: existing, duplicated: true };
   }
 
