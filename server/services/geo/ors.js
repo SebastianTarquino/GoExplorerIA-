@@ -1,7 +1,7 @@
 import { config } from '../../config/env.js';
 import { getGeoCache, makeGeoCacheKey, setGeoCache } from './cache.js';
 
-const ORS_BASE = 'https://api.openrouteservice.org';
+const ORS_BASE = 'https://api.heigit.org/openrouteservice';
 const TIMEOUT_MS = 8000;
 const ROUTE_TTL_MS = 24 * 60 * 60 * 1000;
 
