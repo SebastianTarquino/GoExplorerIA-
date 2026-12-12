@@ -37,4 +37,15 @@ describe('API base', () => {
     expect(res.headers['x-powered-by']).toBeUndefined();
     expect(res.headers['x-content-type-options']).toBe('nosniff');
   });
+
+  it('sirve la documentación OpenAPI y Swagger UI en /api/docs', async () => {
+    const specRes = await request(app).get('/api/docs/openapi.json');
+    expect(specRes.status).toBe(200);
+    expect(specRes.body.openapi).toBe('3.0.3');
+    expect(specRes.body.paths['/cases']).toBeTruthy();
+
+    const uiRes = await request(app).get('/api/docs');
+    expect(uiRes.status).toBe(200);
+    expect(uiRes.text).toContain('SwaggerUIBundle');
+  });
 });

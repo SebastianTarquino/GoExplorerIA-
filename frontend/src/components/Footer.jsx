@@ -19,6 +19,9 @@ export default function Footer() {
           <Link to="/" className="hover:text-forest">Planificador</Link>
           <Link to="/history" className="hover:text-forest">Mis itinerarios</Link>
           <Link to="/documents" className="hover:text-forest">Base RAG</Link>
+          <a href="/api/docs" target="_blank" rel="noreferrer" className="hover:text-forest">
+            API Docs (Swagger)
+          </a>
         </div>
       </div>
     </footer>
